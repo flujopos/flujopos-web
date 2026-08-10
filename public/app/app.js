@@ -415,7 +415,6 @@ async function renderAlmacen() {
         <div class="card-title" style="margin:0">Inventario (${productos.length} productos)</div>
         <div style="display:flex;gap:8px">
           <button class="btn" id="btnImportar">${ICON.box} Importar Excel</button>
-          <button class="btn" id="btnIngreso">${ICON.truck} Ingreso por guía</button>
           <button class="btn btn-primary" id="btnNuevoProd">+ Nuevo producto</button>
         </div>
       </div>
@@ -446,7 +445,6 @@ async function renderAlmacen() {
   }
 
   $('#btnNuevoProd').onclick = () => modalProducto()
-  $('#btnIngreso').onclick = () => modalIngreso(productos)
   $('#btnImportar').onclick = () => modalImportar()
 }
 
