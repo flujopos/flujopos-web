@@ -562,9 +562,12 @@ function modalImportar() {
   modal.className = 'modal-bg show'
   modal.innerHTML = `
     <div class="modal">
-      <div class="modal-title">Importar inventario desde Excel</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px">
+        <div class="modal-title" style="margin:0">Importar inventario desde Excel</div>
+        <button class="btn" id="btnPlantilla" style="white-space:nowrap">Descargar plantilla</button>
+      </div>
       <p style="color:var(--ink-2);font-size:13.5px;margin-bottom:14px;line-height:1.5">
-        Sube tu archivo Excel. Debe tener columnas: <strong>nombre, codigo, unidad, precio_costo, precio_venta, stock_actual, stock_minimo</strong>. La primera fila es el encabezado.
+        Sube tu archivo Excel. Debe tener columnas: <strong>nombre, codigo, unidad, precio_costo, precio_venta, stock_actual, stock_minimo</strong>. La primera fila es el encabezado. ¿No sabes el formato exacto? Descarga la plantilla de arriba y llénala.
       </p>
       <input type="file" id="fileExcel" accept=".xlsx,.xls,.csv" style="margin-bottom:14px" />
       <div id="importPreview"></div>
@@ -577,6 +580,21 @@ function modalImportar() {
   let porImportar = []
   $('#impCancelar', modal).onclick = () => modal.remove()
   modal.onclick = (e) => { if (e.target === modal) modal.remove() }
+  $('#btnPlantilla', modal).onclick = async () => {
+    const XLSX = await cargarXLSX()
+    const filas = [
+      ['nombre', 'codigo', 'unidad', 'precio_costo', 'precio_venta', 'stock_actual', 'stock_minimo'],
+      ['Cemento Sol 42.5kg', 'CEM001', 'unidad', 28.5, 32, 50, 10],
+      ['Fideo bolsa 1kg', '', 'kilo', 3.2, 4.5, 100, 20]
+    ]
+    const hojaProductos = XLSX.utils.aoa_to_sheet(filas)
+    hojaProductos['!cols'] = [{ wch: 26 }, { wch: 12 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 13 }, { wch: 13 }]
+    const hojaUnidades = XLSX.utils.aoa_to_sheet([['Unidades válidas (usar exactamente así)'], ...UNIDADES.map((u) => [u])])
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, hojaProductos, 'Productos')
+    XLSX.utils.book_append_sheet(wb, hojaUnidades, 'Unidades válidas')
+    XLSX.writeFile(wb, 'plantilla_flujopos_inventario.xlsx')
+  }
   $('#fileExcel', modal).onchange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
