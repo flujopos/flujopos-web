@@ -413,9 +413,10 @@ async function renderAlmacen() {
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
         <div class="card-title" style="margin:0">Inventario (${productos.length} productos)</div>
-        <div style="display:flex;gap:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn" id="btnImportar">${ICON.box} Importar Excel</button>
           <button class="btn" id="btnIngreso">${ICON.truck} Ingreso por guía</button>
+          <button class="btn" id="btnHistorial">${ICON.doc} Historial de ingresos</button>
           <button class="btn btn-primary" id="btnNuevoProd">+ Nuevo producto</button>
         </div>
       </div>
@@ -448,6 +449,7 @@ async function renderAlmacen() {
   $('#btnNuevoProd').onclick = () => modalProducto()
   $('#btnIngreso').onclick = () => modalIngreso(productos)
   $('#btnImportar').onclick = () => modalImportar()
+  $('#btnHistorial').onclick = () => modalHistorialIngresos()
 }
 
 function modalProducto() {
@@ -499,16 +501,21 @@ function modalProducto() {
   }
 }
 
-function modalIngreso(productos) {
+async function modalIngreso(productos) {
   if (productos.length === 0) return toast('Primero crea productos', 'err')
   S.ingresoItems = []
+  const proveedores = await listar(STORES.proveedores)
   const modal = document.createElement('div')
   modal.className = 'modal-bg show'
   modal.innerHTML = `
     <div class="modal">
       <div class="modal-title">Ingreso de mercadería</div>
       <div class="row">
-        <div class="col field"><label>Proveedor</label><input type="text" id="iProv" placeholder="Ej. Distribuidora XYZ" /></div>
+        <div class="col field">
+          <label>Proveedor</label>
+          <input type="text" id="iProv" list="dlProveedores" placeholder="Ej. Distribuidora XYZ" />
+          <datalist id="dlProveedores">${proveedores.map((p) => `<option value="${p.nombre}"></option>`).join('')}</datalist>
+        </div>
         <div class="col field"><label>N° guía / factura</label><input type="text" id="iDoc" /></div>
       </div>
       <div class="field"><label>Producto</label>
@@ -544,17 +551,63 @@ function modalIngreso(productos) {
   modal.onclick = (e) => { if (e.target === modal) modal.remove() }
   $('#iConfirmar', modal).onclick = async () => {
     if (S.ingresoItems.length === 0) return toast('Agrega al menos un producto', 'err')
+    const proveedorNombre = $('#iProv', modal).value.trim() || null
+    const documento = $('#iDoc', modal).value.trim() || null
+
+    // Guarda/reutiliza el proveedor (sin duplicar por nombre) para el kardex y el autocompletado
+    let proveedorId = null
+    if (proveedorNombre) {
+      const existente = proveedores.find((p) => p.nombre.toLowerCase() === proveedorNombre.toLowerCase())
+      proveedorId = existente ? existente.id : id()
+      if (!existente) await poner(STORES.proveedores, { id: proveedorId, nombre: proveedorNombre, creado_en: hoyISO() })
+    }
+
     for (const it of S.ingresoItems) {
       const prod = await obtener(STORES.productos, it.id)
       prod.stock_actual += it.cantidad
       prod.actualizado_en = hoyISO()
       await poner(STORES.productos, prod)
-      await poner(STORES.movimientos, { id: id(), producto_id: it.id, tipo: 'entrada', cantidad: it.cantidad, motivo: 'ingreso_guia', usuario_id: S.usuario.id, en: hoyISO() })
+      await poner(STORES.movimientos, {
+        id: id(), producto_id: it.id, tipo: 'entrada', cantidad: it.cantidad, motivo: 'ingreso_guia',
+        proveedor_id: proveedorId, proveedor: proveedorNombre, documento,
+        usuario_id: S.usuario.id, en: hoyISO()
+      })
     }
     modal.remove()
     toast('Stock actualizado', 'ok')
     renderAlmacen()
   }
+}
+
+async function modalHistorialIngresos() {
+  const [movimientos, productos] = await Promise.all([listar(STORES.movimientos), listar(STORES.productos)])
+  const prodPorId = Object.fromEntries(productos.map((p) => [p.id, p.nombre]))
+  const ingresos = movimientos
+    .filter((m) => m.motivo === 'ingreso_guia')
+    .sort((a, b) => (a.en < b.en ? 1 : -1))
+
+  const modal = document.createElement('div')
+  modal.className = 'modal-bg show'
+  modal.innerHTML = `
+    <div class="modal" style="max-width:680px">
+      <div class="modal-title">Historial de ingresos por guía</div>
+      ${ingresos.length === 0
+        ? '<div class="empty">Aún no registras ingresos por guía.</div>'
+        : `<div style="overflow-x:auto"><table>
+            <thead><tr><th>Fecha</th><th>Producto</th><th class="num">Cant.</th><th>Proveedor</th><th>N° guía/factura</th></tr></thead>
+            <tbody>${ingresos.map((m) => `<tr>
+              <td>${new Date(m.en).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
+              <td>${prodPorId[m.producto_id] || '—'}</td>
+              <td class="num">${m.cantidad}</td>
+              <td>${m.proveedor || '—'}</td>
+              <td>${m.documento || '—'}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>`}
+      <button class="btn" id="hCerrar" style="margin-top:14px;width:100%">Cerrar</button>
+    </div>`
+  document.body.appendChild(modal)
+  $('#hCerrar', modal).onclick = () => modal.remove()
+  modal.onclick = (e) => { if (e.target === modal) modal.remove() }
 }
 
 function modalImportar() {
