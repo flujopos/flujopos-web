@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — FlujoPOS</title>
+<style>
+  :root { --azul:#0f1b2d; --acento:#1f6feb; --fondo:#f4f6f9; --panel:#fff; --tinta:#16202e; --tinta2:#5b6675; --borde:#e2e6ec; --ok:#1a7f4b; --okbg:#e4f4ea; --warn:#9a6a00; --warnbg:#fbf0d6; --rojo:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo:#0d1520; --panel:#182536; --tinta:#e8edf4; --tinta2:#9aa8ba; --borde:#2a3a50; --okbg:#12301f; --warnbg:#3a2f10; }
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--fondo); color:var(--tinta); min-height:100vh; }
+  .top { background:var(--azul); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  .logo { display:flex; align-items:center; gap:9px; font-weight:800; font-size:17px; }
+  .mark { width:30px; height:30px; border-radius:8px; background:var(--acento); display:grid; place-items:center; font-size:15px; }
+  .salir { background:none; border:1px solid #3a4d68; color:#b9c4d4; padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .cont { max-width:1080px; margin:0 auto; padding:26px 20px; }
+  .tabs { display:flex; gap:8px; margin-bottom:20px; }
+  .tab { padding:10px 18px; border-radius:10px; border:1px solid var(--borde); background:var(--panel); color:var(--tinta2); font-weight:600; font-size:14px; cursor:pointer; }
+  .tab.act { background:var(--acento); border-color:var(--acento); color:#fff; }
+  .card { background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:22px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin-bottom:14px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font-size:11.5px; text-transform:uppercase; color:var(--tinta2); padding:8px 10px; border-bottom:1px solid var(--borde); }
+  td { padding:10px; border-bottom:1px solid var(--borde); vertical-align:top; }
+  tr:last-child td { border-bottom:none; }
+  .pill { font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:12px; }
+  .p-ok { background:var(--okbg); color:var(--ok); }
+  .p-warn { background:var(--warnbg); color:var(--warn); }
+  input, select { padding:9px 12px; border:1px solid var(--borde); border-radius:9px; font-size:14px; background:var(--panel); color:var(--tinta); }
+  input:focus { outline:2px solid var(--acento); }
+  .btn { padding:10px 16px; border:none; border-radius:9px; background:var(--acento); color:#fff; font-weight:700; font-size:13.5px; cursor:pointer; }
+  .btn-min { padding:6px 12px; font-size:12.5px; }
+  .btn-gris { background:var(--fondo); color:var(--tinta2); border:1px solid var(--borde); }
+  .fila-form { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+  .fila-form input { flex:1; min-width:140px; }
+  .msg { font-size:13px; margin-top:8px; min-height:16px; }
+  .msg.err { color:var(--rojo); } .msg.ok { color:var(--ok); }
+  .conv { font-size:12.5px; color:var(--tinta2); white-space:pre-wrap; max-height:120px; overflow-y:auto; background:var(--fondo); border-radius:8px; padding:8px 10px; margin-top:6px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-bottom:18px; }
+  .stat { background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:14px 16px; }
+  .stat-l { font-size:12px; color:var(--tinta2); }
+  .stat-v { font-size:24px; font-weight:800; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo"><div class="mark">F</div>FlujoPOS · Admin</div>
+    <button class="salir" id="salir">Cerrar sesión</button>
+  </div>
+  <div class="cont">
+    <div class="stats" id="stats"></div>
+    <div class="tabs">
+      <button class="tab act" data-t="leads">Interesados (chatbot)</button>
+      <button class="tab" data-t="clientes">Clientes</button>
+      <button class="tab" data-t="acceso">Mi sistema</button>
+    </div>
+
+    <div id="v-leads">
+      <div class="card">
+        <h2>Personas que hablaron con el bot</h2>
+        <div id="listaLeads">Cargando...</div>
+      </div>
+    </div>
+
+    <div id="v-clientes" style="display:none">
+      <div class="card">
+        <h2>Crear acceso para un cliente que pagó</h2>
+        <div class="fila-form">
+          <input id="nUsuario" placeholder="usuario (ej. ferreteria-rosa)">
+          <input id="nNombre" placeholder="Nombre (ej. Rosa Chávez)">
+          <input id="nNegocio" placeholder="Negocio (ej. Ferretería Central)">
+        </div>
+        <div class="fila-form">
+          <input id="nWsp" placeholder="WhatsApp (ej. 51987654321)">
+          <input id="nPass" placeholder="Contraseña (6+ caracteres)">
+          <button class="btn" id="btnCrear">Crear cliente</button>
+        </div>
+        <div class="msg" id="msgCrear"></div>
+      </div>
+      <div class="card">
+        <h2>Clientes registrados</h2>
+        <div id="listaUsuarios">Cargando...</div>
+      </div>
+    </div>
+
+    <div id="v-acceso" style="display:none">
+      <div class="card">
+        <h2>Tu sistema FlujoPOS</h2>
+        <p style="font-size:14px;color:var(--tinta2);margin-bottom:14px">Abre el sistema completo (el mismo que usan tus clientes) para probarlo o hacer demostraciones.</p>
+        <a class="btn" href="/app/" style="text-decoration:none">Abrir FlujoPOS</a>
+      </div>
+    </div>
+  </div>
+<script>
+  const $ = (s) => document.querySelector(s)
+
+  // Verificar que soy superadmin
+  fetch('/api/me').then(r => r.json()).then(d => {
+    if (!d.auth) { location.href = '/login.html'; return }
+    if (d.rol !== 'superadmin') { location.href = '/portal.html'; return }
+    cargarLeads(); cargarUsuarios()
+  })
+
+  $('#salir').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/login.html' }
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(t => {
+    t.onclick = () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('act'))
+      t.classList.add('act')
+      document.querySelectorAll('[id^=v-]').forEach(v => v.style.display = 'none')
+      $('#v-' + t.dataset.t).style.display = 'block'
+    }
+  })
+
+  async function cargarLeads() {
+    const r = await fetch('/api/admin/leads'); const d = await r.json()
+    const leads = d.leads || []
+    $('#stats').innerHTML = `
+      <div class="stat"><div class="stat-l">Interesados totales</div><div class="stat-v">${leads.length}</div></div>
+      <div class="stat"><div class="stat-l">Nuevos sin contactar</div><div class="stat-v" style="color:var(--warn)">${leads.filter(l => l.estado === 'nuevo').length}</div></div>
+      <div class="stat"><div class="stat-l">Vendidos</div><div class="stat-v" style="color:var(--ok)">${leads.filter(l => l.estado === 'vendido').length}</div></div>`
+    if (!leads.length) { $('#listaLeads').innerHTML = '<p style="color:var(--tinta2);font-size:14px">Aún nadie ha hablado con el bot. Cuando alguien converse en la página, aparecerá aquí y te llegará un aviso.</p>'; return }
+    $('#listaLeads').innerHTML = '<table><thead><tr><th>Fecha</th><th>Nombre</th><th>WhatsApp</th><th>Interés / Conversación</th><th>Estado</th></tr></thead><tbody>' +
+      leads.map(l => `<tr>
+        <td>${(l.creado_en || '').slice(0, 16)}</td>
+        <td style="font-weight:600">${l.nombre || '—'}</td>
+        <td>${l.whatsapp ? '<a href="https://wa.me/' + l.whatsapp.replace(/\\D/g, '') + '" target="_blank" style="color:var(--acento)">' + l.whatsapp + '</a>' : '—'}</td>
+        <td>${l.interes || '—'}<div class="conv">${(l.conversacion || '').replace(/</g, '&lt;')}</div></td>
+        <td><select data-lead="${l.id}">
+          <option value="nuevo" ${l.estado === 'nuevo' ? 'selected' : ''}>Nuevo</option>
+          <option value="contactado" ${l.estado === 'contactado' ? 'selected' : ''}>Contactado</option>
+          <option value="vendido" ${l.estado === 'vendido' ? 'selected' : ''}>Vendido</option>
+          <option value="descartado" ${l.estado === 'descartado' ? 'selected' : ''}>Descartado</option>
+        </select></td>
+      </tr>`).join('') + '</tbody></table>'
+    document.querySelectorAll('[data-lead]').forEach(sel => {
+      sel.onchange = async () => {
+        await fetch('/api/admin/leads', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: Number(sel.dataset.lead), estado: sel.value }) })
+        cargarLeads()
+      }
+    })
+  }
+
+  async function cargarUsuarios() {
+    const r = await fetch('/api/admin/usuarios'); const d = await r.json()
+    const us = (d.usuarios || []).filter(u => u.rol !== 'superadmin')
+    if (!us.length) { $('#listaUsuarios').innerHTML = '<p style="color:var(--tinta2);font-size:14px">Aún no has creado clientes.</p>'; return }
+    $('#listaUsuarios').innerHTML = '<table><thead><tr><th>Usuario</th><th>Nombre</th><th>Negocio</th><th>WhatsApp</th><th>Estado</th><th></th></tr></thead><tbody>' +
+      us.map(u => `<tr>
+        <td style="font-weight:600">${u.usuario}</td><td>${u.nombre}</td><td>${u.negocio || '—'}</td><td>${u.whatsapp || '—'}</td>
+        <td><span class="pill ${u.activo ? 'p-ok' : 'p-warn'}">${u.activo ? 'Activo' : 'Suspendido'}</span></td>
+        <td><button class="btn btn-min btn-gris" data-toggle="${u.id}" data-activo="${u.activo}">${u.activo ? 'Suspender' : 'Reactivar'}</button></td>
+      </tr>`).join('') + '</tbody></table>'
+    document.querySelectorAll('[data-toggle]').forEach(b => {
+      b.onclick = async () => {
+        await fetch('/api/admin/usuarios', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: Number(b.dataset.toggle), activo: b.dataset.activo === '1' ? 0 : 1 }) })
+        cargarUsuarios()
+      }
+    })
+  }
+
+  $('#btnCrear').onclick = async () => {
+    const msg = $('#msgCrear'); msg.className = 'msg'
+    const r = await fetch('/api/admin/usuarios', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        usuario: $('#nUsuario').value, nombre: $('#nNombre').value,
+        negocio: $('#nNegocio').value, whatsapp: $('#nWsp').value, password: $('#nPass').value
+      })
+    })
+    const d = await r.json()
+    if (!r.ok) { msg.className = 'msg err'; msg.textContent = d.error; return }
+    msg.className = 'msg ok'; msg.textContent = 'Cliente creado. Envíale su usuario y contraseña por WhatsApp.'
+    ;['nUsuario','nNombre','nNegocio','nWsp','nPass'].forEach(id => $('#' + id).value = '')
+    cargarUsuarios()
+  }
+</script>
+</body>
+</html>

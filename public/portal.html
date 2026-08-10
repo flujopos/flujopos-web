@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi FlujoPOS</title>
+<style>
+  :root { --azul:#0f1b2d; --azul2:#16273f; --acento:#1f6feb; --fondo:#f4f6f9; --panel:#fff; --tinta:#16202e; --tinta2:#5b6675; --borde:#e2e6ec; --ok:#1a7f4b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo:#0d1520; --panel:#182536; --tinta:#e8edf4; --tinta2:#9aa8ba; --borde:#2a3a50; }
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--fondo); color:var(--tinta); min-height:100vh; }
+  .top { background:var(--azul); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  .logo { display:flex; align-items:center; gap:9px; font-weight:800; font-size:17px; }
+  .mark { width:30px; height:30px; border-radius:8px; background:var(--acento); display:grid; place-items:center; font-size:15px; }
+  .salir { background:none; border:1px solid #3a4d68; color:#b9c4d4; padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .cont { max-width:900px; margin:0 auto; padding:30px 20px; }
+  h1 { font-size:24px; margin-bottom:6px; }
+  .sub { color:var(--tinta2); margin-bottom:28px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .card { background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:26px; }
+  .card h2 { font-size:17px; margin-bottom:8px; }
+  .card p { font-size:14px; color:var(--tinta2); margin-bottom:16px; }
+  .btn { display:inline-block; padding:12px 20px; border-radius:10px; background:var(--acento); color:#fff; font-weight:700; font-size:14.5px; text-decoration:none; border:none; cursor:pointer; }
+  .btn-sec { background:transparent; border:1.5px solid var(--acento); color:var(--acento); }
+  .ico { width:44px; height:44px; border-radius:12px; background:rgba(31,111,235,.12); display:grid; place-items:center; margin-bottom:14px; font-size:22px; }
+  .tuto { display:flex; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid var(--borde); font-size:14.5px; }
+  .tuto:last-child { border-bottom:none; }
+  .tuto .n { width:26px; height:26px; border-radius:50%; background:rgba(31,111,235,.12); color:var(--acento); font-weight:700; font-size:13px; display:grid; place-items:center; flex-shrink:0; }
+  .pronto { font-size:11px; font-weight:700; color:var(--tinta2); background:var(--fondo); padding:2px 8px; border-radius:8px; margin-left:auto; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo"><div class="mark">F</div>FlujoPOS</div>
+    <button class="salir" id="salir">Cerrar sesión</button>
+  </div>
+  <div class="cont">
+    <h1 id="saludo">Hola</h1>
+    <p class="sub">Este es tu espacio. Desde aquí abres tu sistema y aprendes a sacarle el máximo.</p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="ico">🏪</div>
+        <h2>Tu sistema</h2>
+        <p>Abre FlujoPOS y controla tus ventas, inventario y caja. Consejo: una vez abierto, instálalo desde el navegador para tenerlo como aplicación con su ícono.</p>
+        <a class="btn" href="/app/">Abrir FlujoPOS</a>
+      </div>
+
+      <div class="card">
+        <div class="ico">🎓</div>
+        <h2>Tutoriales</h2>
+        <div class="tuto"><span class="n">1</span> Primeros pasos: crear tu negocio <span class="pronto">Video pronto</span></div>
+        <div class="tuto"><span class="n">2</span> Cargar productos e importar tu Excel <span class="pronto">Video pronto</span></div>
+        <div class="tuto"><span class="n">3</span> Vender y cobrar (efectivo, Yape, Plin) <span class="pronto">Video pronto</span></div>
+        <div class="tuto"><span class="n">4</span> Cerrar caja y cuadrar tu turno <span class="pronto">Video pronto</span></div>
+        <div class="tuto"><span class="n">5</span> Crear cajeros con permisos <span class="pronto">Video pronto</span></div>
+      </div>
+
+      <div class="card">
+        <div class="ico">💬</div>
+        <h2>¿Necesitas ayuda?</h2>
+        <p>Escríbenos por WhatsApp y te respondemos al toque. Y si hace falta, vamos a tu local — estamos en Arequipa.</p>
+        <a class="btn btn-sec" href="https://wa.me/51995255863?text=Hola%2C%20soy%20cliente%20de%20FlujoPOS%20y%20necesito%20ayuda" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+      </div>
+    </div>
+  </div>
+<script>
+  fetch('/api/me').then(r => r.json()).then(d => {
+    if (!d.auth) { location.href = '/login.html'; return }
+    document.getElementById('saludo').textContent = 'Hola, ' + (d.usuario || '')
+  })
+  document.getElementById('salir').onclick = async () => {
+    await fetch('/api/logout', { method: 'POST' })
+    location.href = '/login.html'
+  }
+</script>
+</body>
+</html>
