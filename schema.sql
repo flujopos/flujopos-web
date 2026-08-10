@@ -17,9 +17,10 @@ CREATE TABLE IF NOT EXISTS leads (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nombre TEXT,
   whatsapp TEXT,
+  email TEXT,
   interes TEXT,                        -- qué preguntó / en qué quedó
   conversacion TEXT,                   -- transcripción del chat
-  estado TEXT NOT NULL DEFAULT 'nuevo',-- 'nuevo' | 'contactado' | 'vendido' | 'descartado'
+  estado TEXT NOT NULL DEFAULT 'nuevo',-- 'nuevo' | 'quiere_comprar' | 'contactado' | 'vendido' | 'descartado'
   creado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

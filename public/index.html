@@ -480,7 +480,7 @@ const CONFIG = {
 <script>
 (function(){
   const transcripcion = []
-  let paso = 'menu', datos = { nombre:'', whatsapp:'', interes:'' }
+  let paso = 'menu', datos = { nombre:'', whatsapp:'', email:'', interes:'' }
   const $m = () => document.getElementById('botMsgs')
   const $o = () => document.getElementById('botOps')
   const $i = () => document.getElementById('botInput')
@@ -534,15 +534,40 @@ const CONFIG = {
   }
   function pedirWsp(){
     decir('Gracias, ' + datos.nombre + '. ¿A qué número de WhatsApp te contactamos?')
-    pedirTexto('Ej: 987654321', async (v)=>{
+    pedirTexto('Ej: 987654321', (v)=>{
       datos.whatsapp = v
-      decir('¡Listo! Te escribimos hoy mismo para ayudarte a empezar. 🙌')
+      pedirEmail()
+    })
+  }
+  function pedirEmail(){
+    decir('Último dato: ¿a qué correo te mandamos tu acceso apenas confirmes el pago?')
+    pedirTexto('tucorreo@gmail.com', async (v)=>{
+      datos.email = v
+      decir('¡Listo! Para que te contactemos más rápido, confirma por WhatsApp con el botón de abajo 👇')
+      window.__leadGuardado = true
       try {
         await fetch('/api/lead', { method:'POST', headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ nombre:datos.nombre, whatsapp:datos.whatsapp, interes:datos.interes, conversacion:transcripcion.join('\n') }) })
+          body: JSON.stringify({ nombre:datos.nombre, whatsapp:datos.whatsapp, email:datos.email, interes:datos.interes, conversacion:transcripcion.join('\n'), estado:'quiere_comprar' }) })
       } catch(e){}
-      opciones([['Tengo otra pregunta', ()=>menu(false)]])
+      mostrarBotonWsp()
     })
+  }
+  function mostrarBotonWsp(){
+    $o().innerHTML = ''
+    const numAdmin = (window.CONFIG && CONFIG.wsp) ? CONFIG.wsp : '51995255863'
+    const resumen = 'Hola! Soy ' + datos.nombre + ', quiero comprar FlujoPOS.\n' +
+      'Mi WhatsApp: ' + datos.whatsapp + '\nMi correo: ' + datos.email
+    const a = document.createElement('a')
+    a.href = 'https://wa.me/' + numAdmin + '?text=' + encodeURIComponent(resumen)
+    a.target = '_blank'; a.rel = 'noopener'
+    a.className = 'bot-op'
+    a.style.background = '#25d366'; a.style.color = '#fff'; a.style.borderColor = '#25d366'
+    a.textContent = '✅ Confirmar por WhatsApp'
+    $o().appendChild(a)
+    const otra = document.createElement('button')
+    otra.className = 'bot-op'; otra.textContent = 'Tengo otra pregunta'
+    otra.onclick = () => menu(false)
+    $o().appendChild(otra)
   }
 
   window.abrirBot = function(){
@@ -551,11 +576,12 @@ const CONFIG = {
   }
   window.cerrarBot = function(){
     document.getElementById('botPanel').classList.remove('abierto')
-    // Si conversó pero no dejó datos, guardar igual la conversación como lead anónimo
-    if(transcripcion.length > 2 && !datos.whatsapp && !window.__leadGuardado){
+    // Si conversó y no se guardó ya (ni completó el flujo de compra), guardar lo que haya —
+    // aunque sea solo nombre+WhatsApp sin correo, para no perder el contacto.
+    if(transcripcion.length > 2 && !window.__leadGuardado){
       window.__leadGuardado = true
       try { fetch('/api/lead', { method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ interes:datos.interes||'solo miró', conversacion:transcripcion.join('\n') }) }) } catch(e){}
+        body: JSON.stringify({ nombre:datos.nombre||null, whatsapp:datos.whatsapp||null, email:datos.email||null, interes:datos.interes||'solo miró', conversacion:transcripcion.join('\n') }) }) } catch(e){}
     }
   }
 })()

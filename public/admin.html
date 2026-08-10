@@ -58,6 +58,11 @@
     </div>
 
     <div id="v-leads">
+      <div class="card" id="cardPendientes" style="display:none; border-color:var(--warn); background:var(--warnbg)">
+        <h2>⏳ Pendientes de aprobación</h2>
+        <p style="font-size:13px;color:var(--tinta2);margin-bottom:12px">Decidieron comprar y dejaron su correo. Cuando confirmes que te pagó (Yape/Plin), aprueba y se le crea la cuenta y se le manda el acceso por correo automáticamente.</p>
+        <div id="listaPendientes"></div>
+      </div>
       <div class="card">
         <h2>Personas que hablaron con el bot</h2>
         <div id="listaLeads">Cargando...</div>
@@ -118,19 +123,56 @@
   async function cargarLeads() {
     const r = await fetch('/api/admin/leads'); const d = await r.json()
     const leads = d.leads || []
+    const pendientes = leads.filter(l => l.estado === 'quiere_comprar')
     $('#stats').innerHTML = `
       <div class="stat"><div class="stat-l">Interesados totales</div><div class="stat-v">${leads.length}</div></div>
       <div class="stat"><div class="stat-l">Nuevos sin contactar</div><div class="stat-v" style="color:var(--warn)">${leads.filter(l => l.estado === 'nuevo').length}</div></div>
+      <div class="stat"><div class="stat-l">Pendientes de aprobación</div><div class="stat-v" style="color:${pendientes.length ? 'var(--warn)' : 'inherit'}">${pendientes.length}</div></div>
       <div class="stat"><div class="stat-l">Vendidos</div><div class="stat-v" style="color:var(--ok)">${leads.filter(l => l.estado === 'vendido').length}</div></div>`
+
+    $('#cardPendientes').style.display = pendientes.length ? 'block' : 'none'
+    $('#listaPendientes').innerHTML = pendientes.map(l => `
+      <div style="background:var(--panel);border:1px solid var(--borde);border-radius:12px;padding:14px;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
+          <div>
+            <div style="font-weight:700">${l.nombre || '—'}</div>
+            <div style="font-size:13px;color:var(--tinta2)">
+              ${l.whatsapp ? '<a href="https://wa.me/' + l.whatsapp.replace(/\\D/g, '') + '" target="_blank" style="color:var(--acento)">' + l.whatsapp + '</a>' : 'sin WhatsApp'}
+              &nbsp;·&nbsp; ${l.email || 'sin correo'}
+            </div>
+          </div>
+          <button class="btn" data-aprobar="${l.id}">Aprobar y enviar acceso</button>
+        </div>
+        <div class="conv" style="margin-top:10px">${(l.conversacion || '').replace(/</g, '&lt;')}</div>
+        <div class="msg" data-msg-aprobar="${l.id}"></div>
+      </div>`).join('')
+    document.querySelectorAll('[data-aprobar]').forEach(btn => {
+      btn.onclick = async () => {
+        const leadId = Number(btn.dataset.aprobar)
+        const msg = document.querySelector(`[data-msg-aprobar="${leadId}"]`)
+        btn.disabled = true; btn.textContent = 'Creando acceso...'
+        const r = await fetch('/api/admin/aprobar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ leadId }) })
+        const d = await r.json()
+        if (!r.ok) { msg.className = 'msg err'; msg.textContent = d.error; btn.disabled = false; btn.textContent = 'Aprobar y enviar acceso'; return }
+        msg.className = 'msg ok'
+        msg.textContent = d.avisoCorreo
+          ? `Cuenta creada (usuario: ${d.usuario}) y correo enviado.`
+          : `Cuenta creada (usuario: ${d.usuario} / contraseña: ${d.password}) pero el correo falló (${d.errorCorreo || 'sin detalle'}) — mándaselo tú por WhatsApp.`
+        cargarLeads(); cargarUsuarios()
+      }
+    })
+
     if (!leads.length) { $('#listaLeads').innerHTML = '<p style="color:var(--tinta2);font-size:14px">Aún nadie ha hablado con el bot. Cuando alguien converse en la página, aparecerá aquí y te llegará un aviso.</p>'; return }
-    $('#listaLeads').innerHTML = '<table><thead><tr><th>Fecha</th><th>Nombre</th><th>WhatsApp</th><th>Interés / Conversación</th><th>Estado</th></tr></thead><tbody>' +
+    $('#listaLeads').innerHTML = '<table><thead><tr><th>Fecha</th><th>Nombre</th><th>WhatsApp</th><th>Correo</th><th>Interés / Conversación</th><th>Estado</th></tr></thead><tbody>' +
       leads.map(l => `<tr>
         <td>${(l.creado_en || '').slice(0, 16)}</td>
         <td style="font-weight:600">${l.nombre || '—'}</td>
         <td>${l.whatsapp ? '<a href="https://wa.me/' + l.whatsapp.replace(/\\D/g, '') + '" target="_blank" style="color:var(--acento)">' + l.whatsapp + '</a>' : '—'}</td>
+        <td>${l.email || '—'}</td>
         <td>${l.interes || '—'}<div class="conv">${(l.conversacion || '').replace(/</g, '&lt;')}</div></td>
         <td><select data-lead="${l.id}">
           <option value="nuevo" ${l.estado === 'nuevo' ? 'selected' : ''}>Nuevo</option>
+          <option value="quiere_comprar" ${l.estado === 'quiere_comprar' ? 'selected' : ''}>Quiere comprar</option>
           <option value="contactado" ${l.estado === 'contactado' ? 'selected' : ''}>Contactado</option>
           <option value="vendido" ${l.estado === 'vendido' ? 'selected' : ''}>Vendido</option>
           <option value="descartado" ${l.estado === 'descartado' ? 'selected' : ''}>Descartado</option>
